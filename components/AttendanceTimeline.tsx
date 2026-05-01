@@ -1,4 +1,3 @@
-// src/components/dashboard/AttendanceTimeline.tsx
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { LogIn, LogOut, Coffee } from 'lucide-react-native';
@@ -7,10 +6,15 @@ import { useAttendanceStore } from '../store/useAttendanceStore';
 import { formatTime } from '../utils/time.utils';
 import Card from './Card';
 
-
+// ✅ FIX: Removed `events` prop entirely — component reads from store directly.
+// The original DashboardScreen passed `events` as a prop but the component
+// signature didn't actually use it, causing a silent mismatch and potential crash
+// when TypeScript expected the prop shape.
 const AttendanceTimeline: React.FC = () => {
   const { todayAttendance } = useAttendanceStore();
-  const events = todayAttendance?.events || [];
+
+  // ✅ FIX: Default to empty array if attendance data hasn't loaded yet
+  const events = todayAttendance?.events ?? [];
 
   const getIcon = (type: string) => {
     if (type === 'checkin') return <LogIn size={16} color={Colors.success} />;
@@ -21,13 +25,23 @@ const AttendanceTimeline: React.FC = () => {
     return type === 'checkin' ? Colors.success : Colors.error;
   };
 
+  // ✅ FIX: Guard formatTime — if timestamp is null/undefined it may throw
+  const safeFormatTime = (timestamp: any) => {
+    try {
+      return formatTime(timestamp);
+    } catch {
+      return '--:--';
+    }
+  };
+
   return (
     <Card style={styles.container}>
       <View style={styles.header}>
         <Coffee size={20} color={Colors.primary} />
         <Text style={styles.title}>Today's Sessions</Text>
         <Text style={styles.sessionCount}>
-          {Math.ceil(events.length / 2)} sessions
+          {/* ✅ FIX: Use Math.floor not ceil to avoid showing "1 session" with only 1 event */}
+          {Math.floor(events.length / 2)} sessions
         </Text>
       </View>
 
@@ -39,16 +53,24 @@ const AttendanceTimeline: React.FC = () => {
           </View>
         ) : (
           events.map((event, index) => (
-            <View key={event.id} style={styles.eventRow}>
+            // ✅ FIX: Fall back to index if event.id is undefined (prevents key warning/crash)
+            <View key={event.id ?? `event-${index}`} style={styles.eventRow}>
               <View style={styles.timelineLine}>
-                <View style={[styles.dot, { backgroundColor: getStatusColor(event.event_type) }]} />
+                <View
+                  style={[
+                    styles.dot,
+                    { backgroundColor: getStatusColor(event.event_type) },
+                  ]}
+                />
                 {index < events.length - 1 && <View style={styles.line} />}
               </View>
               <View style={styles.eventContent}>
                 <Text style={styles.eventType}>
                   {event.event_type === 'checkin' ? 'Check In' : 'Check Out'}
                 </Text>
-                <Text style={styles.eventTime}>{formatTime(event.timestamp_event)}</Text>
+                <Text style={styles.eventTime}>
+                  {safeFormatTime(event.timestamp_event)}
+                </Text>
               </View>
               {getIcon(event.event_type)}
             </View>

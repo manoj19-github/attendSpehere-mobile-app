@@ -1,5 +1,5 @@
 // src/constants/config.ts
-export const API_BASE_URL = 'http://YOUR_API_URL:3000/api';
+export const API_BASE_URL = 'http://localhost:5000/api';
 export const OFFICE_LAT = 28.6139;
 export const OFFICE_LNG = 77.2090;
 export const OFFICE_RADIUS = 100;

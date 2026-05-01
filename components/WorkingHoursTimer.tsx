@@ -1,4 +1,3 @@
-// src/components/dashboard/WorkingHoursTimer.tsx
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Clock, AlertCircle } from 'lucide-react-native';
@@ -7,21 +6,49 @@ import { useAttendanceStore } from '../store/useAttendanceStore';
 import { getCurrentTime, formatDuration } from '../utils/time.utils';
 import Card from './Card';
 
-
 const WorkingHoursTimer: React.FC = () => {
   const { todayAttendance } = useAttendanceStore();
-  const [currentTime, setCurrentTime] = useState(getCurrentTime());
+  const [currentTime, setCurrentTime] = useState(() => {
+    // ✅ FIX: Wrap initial call in try/catch in case util throws on first render
+    try {
+      return getCurrentTime();
+    } catch {
+      return '';
+    }
+  });
 
   useEffect(() => {
     const interval = setInterval(() => {
-      setCurrentTime(getCurrentTime());
+      try {
+        setCurrentTime(getCurrentTime());
+      } catch {
+        // silently ignore timer errors
+      }
     }, 1000);
     return () => clearInterval(interval);
   }, []);
 
-  const totalHours = todayAttendance?.totalWorkingHours || 0;
+  // ✅ FIX: Safely read totalWorkingHours — default to 0 if attendance is null/undefined
+  const totalHours = todayAttendance?.totalWorkingHours ?? 0;
   const isComplete = totalHours >= 8;
   const progress = Math.min((totalHours / 8) * 100, 100);
+
+  // ✅ FIX: Guard formatDuration calls — it may crash on 0 or negative values
+  const formattedTotal = (() => {
+    try {
+      return formatDuration(totalHours);
+    } catch {
+      return '0h 0m';
+    }
+  })();
+
+  const formattedRemaining = (() => {
+    try {
+      return formatDuration(Math.max(8 - totalHours, 0));
+    } catch {
+      return '0h 0m';
+    }
+  })();
 
   return (
     <Card style={styles.container}>
@@ -35,18 +62,19 @@ const WorkingHoursTimer: React.FC = () => {
         ) : (
           <View style={styles.incompleteBadge}>
             <AlertCircle size={14} color={Colors.warning} />
-            <Text style={styles.incompleteText}>{formatDuration(8 - totalHours)} left</Text>
+            <Text style={styles.incompleteText}>{formattedRemaining} left</Text>
           </View>
         )}
       </View>
 
       <View style={styles.timerContainer}>
-        <Text style={styles.timer}>{formatDuration(totalHours)}</Text>
+        <Text style={styles.timer}>{formattedTotal}</Text>
         <Text style={styles.currentTime}>{currentTime}</Text>
       </View>
 
       <View style={styles.progressContainer}>
-        <View style={[styles.progressBar, { width: `${progress}%` }]} />
+        {/* ✅ FIX: Cast width to string explicitly for TypeScript — RN needs `${n}%` */}
+        <View style={[styles.progressBar, { width: `${progress}%` as any }]} />
       </View>
 
       <Text style={styles.progressText}>

@@ -17,6 +17,7 @@ import { Colors, Shadows, BorderRadius, Spacing } from '../constants/colors';
 import { useAuthStore } from '../store/useAuthStore';
 import { authApi } from '../service/auth.service';
 import { getDeviceInfo } from '../utils/device.utils';
+import Toast from 'react-native-toast-message';
 
 
 export const AuthScreen: React.FC = () => {
@@ -48,12 +49,18 @@ export const AuthScreen: React.FC = () => {
       const deviceInfo = await getDeviceInfo();
 
       if (isLogin) {
+        console.log("LOGIN DATA ",{
+          email: email.trim(),
+          password: password.trim(),
+          androidId: deviceInfo.androidId,
+          fingerPrint: deviceInfo.fingerprint,
+        });
         // Login
         const response = await authApi.login({
           email: email.trim(),
           password: password.trim(),
           androidId: deviceInfo.androidId,
-          fingerprint: deviceInfo.fingerprint,
+          fingerPrint: deviceInfo.fingerprint,
         });
 
         const { user, accessToken, refreshToken } = response.data.data;
@@ -61,16 +68,16 @@ export const AuthScreen: React.FC = () => {
         useAuthStore.getState().setTokens(accessToken, refreshToken);
 
         // Register device after login
-        try {
-          await authApi.registerDevice({
-            androidId: deviceInfo.androidId,
-            deviceModel: deviceInfo.deviceModel,
-            osVersion: deviceInfo.osVersion,
-            fingerprint: deviceInfo.fingerprint,
-          });
-        } catch (deviceError) {
-          console.log('Device registration skipped:', deviceError);
-        }
+        // try {
+        //   await authApi.registerDevice({
+        //     androidId: deviceInfo.androidId,
+        //     deviceModel: deviceInfo.deviceModel,
+        //     osVersion: deviceInfo.osVersion,
+        //     fingerprint: deviceInfo.fingerprint,
+        //   });
+        // } catch (deviceError) {
+        //   console.log('Device registration skipped:', deviceError);
+        // }
 
         // Navigate to permissions check
         navigation.replace('Permissions');
@@ -80,6 +87,10 @@ export const AuthScreen: React.FC = () => {
           fullName: fullName.trim(),
           email: email.trim(),
           password: password.trim(),
+           androidId: deviceInfo.androidId,
+            deviceModel: deviceInfo.deviceModel,
+            osVersion: deviceInfo.osVersion,
+            fingerPrint: deviceInfo.fingerprint,
           role: 'employee',
         });
 
@@ -87,12 +98,17 @@ export const AuthScreen: React.FC = () => {
         setIsLogin(true);
         setPassword('');
       }
-    } catch (error: any) {
-      console.error('Auth error:', error);
-      Alert.alert(
-        'Error',
-        error.response?.data?.message || 'Something went wrong. Please try again.'
-      );
+    } catch (error: unknown) {
+      console.log('error: ', JSON.stringify(error));
+      Toast.show({
+        type: 'error',
+        text1:  'Something went wrong. Please try again.',
+      });
+      // console.error('Auth error:', error);
+      // Alert.alert(
+      //   'Error',
+      //   error.response?.data?.message || 'Something went wrong. Please try again.'
+      // );
     } finally {
       setLoading(false);
     }

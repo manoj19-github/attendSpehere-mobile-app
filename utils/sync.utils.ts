@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
 import NetInfo from '@react-native-community/netinfo';
 import { useOfflineStore } from '../store/useOfflineStore';
 import { useAppStore } from '../store/useAppStore';
@@ -97,7 +98,7 @@ export const processQueue = async (): Promise<{ success: number; failed: number 
       }
       await removeFromQueue(item.id);
       success++;
-    } catch (error) {
+    } catch (error:any) {
       failed++;
       if (item.retryCount >= 3) {
         await removeFromQueue(item.id);

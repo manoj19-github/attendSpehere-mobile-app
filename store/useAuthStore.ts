@@ -17,7 +17,8 @@ interface AuthStore {
   loadAuth: () => Promise<void>;
   updateToken: (accessToken: string) => Promise<void>;
   setUser: (user:any) => Promise<void>;
-   setTokens: (accessToken: string, refreshToken: string) => Promise<void>
+  setTokens: (accessToken: string, refreshToken: string) => Promise<void>
+  setAccessToken: (accessToken: string) => Promise<void>;
 }
 
 export const useAuthStore = create<AuthStore>((set, get) => ({
@@ -26,6 +27,10 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   refreshToken: null,
   isAuthenticated: false,
   isLoading: true,
+  setAccessToken: async (accessToken) => {
+    await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.AUTH_TOKEN, accessToken);
+    set({ accessToken,isAuthenticated:true });
+  },
 
   setAuth: async (user, accessToken, refreshToken) => {
     await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.AUTH_TOKEN, accessToken);
@@ -50,6 +55,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         AsyncStorage.getItem(ASYNC_STORAGE_KEYS.REFRESH_TOKEN),
         AsyncStorage.getItem(ASYNC_STORAGE_KEYS.USER_DATA),
       ]);
+
 
       if (token && refresh && userData) {
         set({
@@ -78,5 +84,8 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.AUTH_TOKEN, accessToken);
     await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.REFRESH_TOKEN, refreshToken);
     set({ accessToken, refreshToken });
+    if(accessToken){
+      set({isAuthenticated:true})
+    }
   },
 }));

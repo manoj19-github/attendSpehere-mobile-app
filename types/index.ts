@@ -62,3 +62,103 @@ export interface AppState {
   isLoading: boolean;
   error: string | null;
 }
+
+
+
+
+// src/types/index.ts
+
+// ==================== AUTH TYPES ====================
+
+export interface User {
+  id: string;
+  fullName: string;
+  email: string;
+  role: 'admin' | 'employee';
+}
+
+export interface AuthState {
+  user: User | null;
+  accessToken: string | null;
+  refreshToken: string | null;
+  isAuthenticated: boolean;
+}
+
+// ==================== DEVICE TYPES ====================
+
+export interface DeviceInfoData {
+  androidId: string;
+  deviceModel: string;
+  osVersion: string;
+  fingerprint: string;
+}
+
+// ==================== LOCATION TYPES ====================
+
+export interface LocationCoords {
+  latitude: number;
+  longitude: number;
+  timestamp: string;
+}
+
+export interface LocationState {
+  latitude: number;
+  longitude: number;
+  distance: number;
+  status: 'in_office_area' | 'out_office_area';
+  isWorkingHours: boolean;
+}
+
+export interface LocationPingPayload {
+  lat: number;
+  lng: number;
+  timestamp?: string;
+}
+
+export interface LocationPingResponse {
+  distance: number;
+  status: 'in_office_area' | 'out_office_area';
+  isWorkingHours: boolean;
+  locationLogged: boolean;
+  attendanceEvent: 'checkin' | 'checkout' | null;
+  firstCheckinDone: boolean;
+  officeLocation: {
+    lat: number;
+    lng: number;
+  };
+}
+
+// ==================== ATTENDANCE TYPES ====================
+
+export interface AttendanceEvent {
+  id: string;
+  event_date: string;
+  event_type: 'checkin' | 'checkout';
+  timestamp_event: string;
+  created_at: string;
+}
+
+export interface TodayAttendance {
+  events: AttendanceEvent[];
+  totalWorkingHours: number;
+  isComplete: boolean;
+  sessions: number;
+}
+
+// ==================== OFFLINE TYPES ====================
+
+export interface OfflineQueueItem {
+  id: string;
+  type: 'location_ping' | 'attendance' | 'generic';
+  data: any;
+  timestamp: string;
+  retryCount: number;
+}
+
+// ==================== API TYPES ====================
+
+export interface ApiResponse<T = any> {
+  success: boolean;
+  data: T;
+  message?: string;
+}

@@ -12,7 +12,6 @@ import { useNavigation } from '@react-navigation/native';
 import { Colors, Shadows, BorderRadius, Spacing } from '../constants/colors';
 
 import { getCurrentPosition } from '../utils/location.utils';
-  // ✅ ADDED IMPORT
 
 import AttendanceTimeline from '../components/AttendanceTimeline';
 import OfficeMapBanner from '../components/OfficeMapBanner';
@@ -25,33 +24,50 @@ import { useAuthStore } from '../store/useAuthStore';
 import { useLocationStore } from '../store/useLocationStore';
 import { useOfflineStore } from '../store/useOfflineStore';
 import { backgroundLocationService } from '../service/backgroundLocationService';
+import LoadingSpinner from '../components/LoadingSpinner';
 
 export const DashboardScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
-  
+
   const user = useAuthStore((state) => state.user);
-  
-  // ✅ FIXED: Use correct store properties
-  const { status, firstCheckinDone, isTracking } = useLocationStore();
-  
+
+  // ✅ FIX: Use optional chaining + default values to prevent crashes if store hasn't hydrated
+  const status = useLocationStore((state) => state.status ?? null);
+  const firstCheckinDone = useLocationStore((state) => state.firstCheckinDone ?? false);
+  const isTracking = useLocationStore((state) => state.isTracking ?? false);
+
   const { todayAttendance, setTodayAttendance } = useAttendanceStore();
-  const isOnline = useOfflineStore((state) => state.isOnline);
+  const isOnline = useOfflineStore((state) => state.isOnline ?? true);
 
   useEffect(() => {
-    loadDashboardData();
-    startBackgroundService();
+    (async()=>{
+      try{
+      // const position = await getCurrentPosition();
+      // console.log('position: ', position?.latitude);
+      }catch(error){
+        console.log("error occured",error);
+      }
+    })();
+    // loadDashboardData();
+    // startBackgroundService();
   }, []);
 
   const startBackgroundService = async () => {
     try {
-      // Only start if not already running
-      if (!backgroundLocationService.isServiceRunning()) {
+      // ✅ FIX: Guard against missing isServiceRunning method
+      const isRunning =
+        typeof backgroundLocationService.isServiceRunning === 'function'
+          ? backgroundLocationService.isServiceRunning()
+          : false;
+
+      if (!isRunning) {
         await backgroundLocationService.start();
       }
     } catch (error) {
       console.error('Failed to start background service:', error);
+      // ✅ FIX: Don't let this crash the screen — swallow and continue
     }
   };
 
@@ -60,8 +76,7 @@ export const DashboardScreen: React.FC = () => {
       const response = await apiClient.get('/attendance/today');
       if (response.data?.data) {
         setTodayAttendance(response.data.data);
-        
-        // ✅ Update firstCheckinDone based on today's data
+
         const hasCheckin = response.data.data.events?.some(
           (e: any) => e.event_type === 'checkin'
         );
@@ -71,6 +86,7 @@ export const DashboardScreen: React.FC = () => {
       }
     } catch (error) {
       console.error('Failed to load dashboard:', error);
+      // ✅ FIX: Swallow API errors so screen still renders
     } finally {
       setLoading(false);
     }
@@ -86,14 +102,15 @@ export const DashboardScreen: React.FC = () => {
     try {
       setLoading(true);
       const position = await getCurrentPosition();
+      
       const response = await apiClient.post('/location/checkin', {
         lat: position.latitude,
         lng: position.longitude,
       });
-      
+
       if (response.data?.success) {
         Alert.alert('Success', 'Check-in successful!');
-        useLocationStore.getState().setFirstCheckinDone(true);  // ✅ MARK AS DONE
+        useLocationStore.getState().setFirstCheckinDone(true);
         await loadDashboardData();
       }
     } catch (error: any) {
@@ -103,26 +120,27 @@ export const DashboardScreen: React.FC = () => {
     }
   };
 
-  // ✅ FIXED: Correct condition for showing checkin button
   const showCheckinButton = !firstCheckinDone && status === 'in_office_area';
 
-  if (loading && !todayAttendance) return <LoadingSpinner />;
+  // ✅ FIX: Only show full-screen loader on very first load with no cached data
+  if (loading && !todayAttendance) {
+    return <LoadingSpinner fullScreen message="Loading your dashboard..." />;
+  }
 
   return (
     <View style={styles.container}>
       <OfflineBanner />
-      
+
       <ScrollView
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
         contentContainerStyle={styles.scrollContent}
       >
-        {/* Header */}
         <View style={styles.header}>
           <View>
             <Text style={styles.greeting}>
-              Hello, {user?.fullName?.split(' ')[0] || 'User'} 👋
+              Hello, {user?.fullName?.split(' ')[0] ?? 'User'} 👋
             </Text>
             <Text style={styles.date}>
               {new Date().toLocaleDateString('en-US', {
@@ -140,10 +158,8 @@ export const DashboardScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
-        {/* Status Indicator */}
         <StatusIndicator />
 
-        {/* Manual Checkin Button */}
         {showCheckinButton && (
           <TouchableOpacity style={styles.checkinBtn} onPress={handleManualCheckin}>
             <Text style={styles.checkinBtnText}>✋ Tap to Check In</Text>
@@ -151,16 +167,13 @@ export const DashboardScreen: React.FC = () => {
           </TouchableOpacity>
         )}
 
-        {/* Office Map Banner */}
         <OfficeMapBanner distance={0} />
 
-        {/* Working Hours Timer */}
         <WorkingHoursTimer />
 
-        {/* Attendance Timeline */}
-        <AttendanceTimeline events={todayAttendance?.events || []} />
+        
+        <AttendanceTimeline />
 
-        {/* Quick Actions */}
         <View style={styles.quickActions}>
           <TouchableOpacity
             style={styles.actionBtn}
@@ -169,7 +182,7 @@ export const DashboardScreen: React.FC = () => {
             <Text style={styles.actionIcon}>📋</Text>
             <Text style={styles.actionText}>History</Text>
           </TouchableOpacity>
-          
+
           <TouchableOpacity
             style={styles.actionBtn}
             onPress={() => navigation.navigate('FullMap')}
@@ -186,7 +199,7 @@ export const DashboardScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background,  // ✅ Use Colors.background instead of gray50
+    backgroundColor: Colors.background,
   },
   scrollContent: {
     paddingBottom: Spacing.xl,
@@ -202,18 +215,18 @@ const styles = StyleSheet.create({
   greeting: {
     fontSize: 24,
     fontWeight: '800',
-    color: Colors.textPrimary,  // ✅ Updated
+    color: Colors.textPrimary,
   },
   date: {
     fontSize: 14,
-    color: Colors.textMuted,  // ✅ Updated
+    color: Colors.textMuted,
     marginTop: 4,
   },
   settingsBtn: {
     width: 44,
     height: 44,
     borderRadius: BorderRadius.full,
-    backgroundColor: Colors.surface,  // ✅ Updated
+    backgroundColor: Colors.surface,
     justifyContent: 'center',
     alignItems: 'center',
     ...Shadows.sm,
@@ -232,12 +245,12 @@ const styles = StyleSheet.create({
     ...Shadows.md,
   },
   checkinBtnText: {
-    color: Colors.textInverse,  // ✅ Updated
+    color: Colors.textInverse,
     fontSize: 18,
     fontWeight: '800',
   },
   checkinSubtext: {
-    color: Colors.primaryLighter,  // ✅ Updated
+    color: Colors.primaryLighter,
     fontSize: 12,
     marginTop: 4,
   },
@@ -249,7 +262,7 @@ const styles = StyleSheet.create({
   },
   actionBtn: {
     flex: 1,
-    backgroundColor: Colors.surface,  // ✅ Updated
+    backgroundColor: Colors.surface,
     borderRadius: BorderRadius.lg,
     paddingVertical: Spacing.md,
     alignItems: 'center',
@@ -262,6 +275,6 @@ const styles = StyleSheet.create({
   actionText: {
     fontSize: 13,
     fontWeight: '600',
-    color: Colors.textSecondary,  // ✅ Updated
+    color: Colors.textSecondary,
   },
 });

@@ -1,6 +1,6 @@
 // src/views/PermissionScreen.tsx
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -9,8 +9,9 @@ import {
   Alert,
   ActivityIndicator,
   Platform,
+  Linking,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import {
   requestMultiple,
   checkMultiple,
@@ -19,6 +20,8 @@ import {
 } from 'react-native-permissions';
 
 import { Colors, Shadows, BorderRadius, Spacing } from '../constants/colors';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ASYNC_STORAGE_KEYS } from '../enviroments';
 
 interface PermissionStatus {
   location: boolean;
@@ -37,10 +40,25 @@ export const PermissionScreen: React.FC = () => {
 
   const [checking, setChecking] = useState(true);
   const [requesting, setRequesting] = useState(false);
+  
 
-  useEffect(() => {
-    checkCurrentPermissions();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      checkCurrentPermissions();
+       (async()=>{
+        try{
+        const token = await AsyncStorage.getItem(ASYNC_STORAGE_KEYS.AUTH_TOKEN);
+        console.log("token", token);
+        }
+        catch(error){
+          console.log("error6666", error);
+        }
+    
+
+  })()
+    }, [])
+  )
+
 
   // ✅ Get permissions safely (Android version aware)
   const getPermissions = () => {
@@ -96,46 +114,66 @@ export const PermissionScreen: React.FC = () => {
   };
 
   // ✅ Request permissions
-  const requestAllPermissions = async () => {
-    setRequesting(true);
+ const requestAllPermissions = async () => {
+  setRequesting(true);
 
-    try {
-      const results = await requestMultiple(getPermissions());
+  try {
+    const results = await requestMultiple(getPermissions());
+    console.log('results: ', results);
 
-      const status: PermissionStatus = {
-        location:
-          results[PERMISSIONS.ANDROID.ACCESS_FINE_LOCATION] === RESULTS.GRANTED,
-        backgroundLocation:
-          results[PERMISSIONS.ANDROID.ACCESS_BACKGROUND_LOCATION] ===
-          RESULTS.GRANTED,
-        notification: getNotificationStatus(results),
-      };
+    const fineLocation = results[PERMISSIONS.ANDROID.ACCESS_FINE_LOCATION];
+    const bgLocation = results[PERMISSIONS.ANDROID.ACCESS_BACKGROUND_LOCATION];
 
-      setPermissions(status);
+    const status: PermissionStatus = {
+      location: fineLocation === RESULTS.GRANTED,
+      backgroundLocation: bgLocation === RESULTS.GRANTED,
+      notification: getNotificationStatus(results),
+    };
 
-      if (
-        status.location &&
-        status.backgroundLocation &&
-        status.notification
-      ) {
-        navigation.replace('Main');
-      } else {
-        Alert.alert(
-          'Permissions Required',
-          'All permissions are required for attendance tracking. Please enable them in settings.',
-          [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Try Again', onPress: requestAllPermissions },
-          ]
-        );
-      }
-    } catch (error) {
-      console.error('Permission request error:', error);
-      Alert.alert('Error', 'Failed to request permissions');
-    } finally {
-      setRequesting(false);
+    setPermissions(status);
+
+    // ✅ All granted → go to Main
+    if (status.location && status.backgroundLocation && status.notification) {
+      navigation.replace('Main');
+      return;
     }
-  };
+
+    // 🚫 BLOCKED: Must open Settings manually
+    if (fineLocation === RESULTS.BLOCKED || bgLocation === RESULTS.BLOCKED) {
+      Alert.alert(
+        'Permission Blocked',
+        'Location permission was permanently denied. Please enable it in Settings.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { 
+            text: 'Open Settings', 
+            onPress: () => Linking.openSettings() // Opens app settings
+          },
+        ]
+      );
+      return;
+    }
+
+    // ❌ DENIED (not blocked): Can ask again or show rationale
+    if (fineLocation === RESULTS.DENIED || bgLocation === RESULTS.DENIED) {
+      Alert.alert(
+        'Permissions Required',
+        'All permissions are needed for attendance tracking.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Try Again', onPress: requestAllPermissions },
+        ]
+      );
+      return;
+    }
+
+  } catch (error) {
+    console.error('Permission request error:', error);
+    Alert.alert('Error', 'Failed to request permissions');
+  } finally {
+    setRequesting(false);
+  }
+};
 
   // ✅ Skip (optional)
   const handleSkip = () => {
@@ -219,11 +257,11 @@ export const PermissionScreen: React.FC = () => {
         )}
       </TouchableOpacity>
 
-      {!allGranted && (
+      {/* {!allGranted && (
         <TouchableOpacity style={styles.skipButton} onPress={handleSkip}>
           <Text style={styles.skipText}>Skip for now</Text>
         </TouchableOpacity>
-      )}
+      )} */}
     </View>
   );
 };

@@ -2,9 +2,10 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { WifiOff, RefreshCw } from 'lucide-react-native';
-import { Colors } from '../../constants/colors';
-import { useOfflineStore } from '../../store/useOfflineStore';
-import { syncService } from '../../services/sync.service';
+import { Colors } from '../constants/colors';
+import { useOfflineStore } from '../store/useOfflineStore';
+import { syncService } from '../utils/sync.utils';
+
 
 const OfflineBanner: React.FC = () => {
   const { isOnline, queue, isSyncing } = useOfflineStore();
